@@ -139,7 +139,7 @@ jobs:
           3. Start the Linux application. CloudRunner extracts the complete package into WSL and launches the ELF AppHost.
           4. APK Runner detects the WSL2 kernel and selects the included `scripts/wsl2` backend.
 
-          The selected WSL2 distribution needs the .NET 10 runtime, WSLg, and the already configured APK Runner LXC/Android runtime. The bundled runtime controller removes the need to include `src/APKRunner.Runtime` or install the .NET SDK. This package does not provision Android images or modify the WSL kernel. Runtime control uses sudo; CloudRunner's non-interactive process launch does not itself provide an interactive sudo password prompt.
+          The selected WSL2 distribution needs the .NET 10 runtime, WSLg, and the already configured APK Runner LXC/Android runtime. The bundled runtime controller removes the need to include `src/APKRunner.Runtime` or install the .NET SDK. This package does not provision Android images or modify the WSL kernel. When a privileged runtime action is requested, APK Runner displays a masked in-app Ubuntu password prompt if sudo authorization is not already available. The password is sent to sudo through standard input, is not placed in command-line arguments, and is not saved or written to the activity log. CloudRunner can therefore launch the desktop entry point directly without opening a separate Ubuntu terminal.
 
           ## Use on native Linux
 
@@ -167,7 +167,8 @@ jobs:
 
              bash scripts/linux/run-apk-runner.sh
 
-          6. In the desktop panel, choose an ordinary .apk and select Install & Launch.
+          6. Select **Start Android**. When needed, enter your Ubuntu password in APK Runner's masked authorization dialog.
+          7. After Android reports ready, choose an ordinary .apk and select **Install & Launch**.
 
           The launcher obtains sudo authorization for the Waydroid container service, then launches the Avalonia UI as the normal desktop user. Keep the terminal open while using the application.
 
@@ -175,6 +176,7 @@ jobs:
 
           - Ubuntu 24.04 x86-64 Wayland is the first planned validation target; this build is not yet certified on a real native Linux host.
           - Other distributions, KDE/Sway/other compositors, and X11-only sessions are not certified.
+          - WSL2 startup uses the bundled runtime controller; the in-app sudo prompt avoids a separate terminal session. Existing host setup and initialized Android images are still required.
           - Only ordinary .apk files are supported. Split APK sets (.apks) and Android App Bundles (.aab) are not supported.
           - ARM-only APKs, Google Play services, DRM-dependent apps, and universal app compatibility are not promised.
           - Container isolation is not equivalent to a virtual machine. Install only APKs you trust.
