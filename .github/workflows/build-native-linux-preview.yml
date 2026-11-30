@@ -62,7 +62,7 @@ jobs:
           for script in scripts/wsl2/*.sh scripts/linux/*.sh; do
             bash -n "$script"
           done
-          python3 -m py_compile scripts/wsl2/*.py tests/wsl2/*.py tests/linux/*.py
+          python3 -m py_compile scripts/sudo-askpass.py scripts/wsl2/*.py tests/wsl2/*.py tests/linux/*.py
 
       - name: Publish framework-dependent Linux x64 desktop app with ELF AppHost
         working-directory: source
@@ -111,6 +111,8 @@ jobs:
           cp -a publish/runtime/linux-x64/. "$STAGE/app/runtime/"
           cp -a scripts/linux/. "$STAGE/scripts/linux/"
           cp -a scripts/wsl2/. "$STAGE/scripts/wsl2/"
+          cp scripts/sudo-askpass.py "$STAGE/scripts/sudo-askpass.py"
+          chmod 755 "$STAGE/scripts/sudo-askpass.py"
           cp docs/development/native-linux-waydroid-backend.md "$STAGE/docs/development/"
 
           cat > "$STAGE/README-NATIVE-LINUX.md" <<'README'
@@ -139,7 +141,7 @@ jobs:
           3. Start the Linux application. CloudRunner extracts the complete package into WSL and launches the ELF AppHost.
           4. APK Runner detects the WSL2 kernel and selects the included `scripts/wsl2` backend.
 
-          The selected WSL2 distribution needs the .NET 10 runtime, WSLg, and the already configured APK Runner LXC/Android runtime. The bundled runtime controller removes the need to include `src/APKRunner.Runtime` or install the .NET SDK. This package does not provision Android images or modify the WSL kernel. When a privileged runtime action is requested, APK Runner displays a masked in-app Ubuntu password prompt if sudo authorization is not already available. The password is sent to sudo through standard input, is not placed in command-line arguments, and is not saved or written to the activity log. CloudRunner can therefore launch the desktop entry point directly without opening a separate Ubuntu terminal.
+          The selected WSL2 distribution needs the .NET 10 runtime, WSLg, and the already configured APK Runner LXC/Android runtime. The bundled runtime controller removes the need to include `src/APKRunner.Runtime` or install the .NET SDK. This package does not provision Android images or modify the WSL kernel. When a privileged runtime action is requested, APK Runner displays a masked in-app Ubuntu password prompt if sudo authorization is not already available. The password is held only in the desktop process and supplied on demand to sudo through a private, per-operation Unix-socket askpass helper. It is not written to a file, command-line argument, environment variable, or activity log. CloudRunner can therefore launch the desktop entry point directly without opening a separate Ubuntu terminal.
 
           ## Use on native Linux
 
