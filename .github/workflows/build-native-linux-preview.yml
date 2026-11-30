@@ -1,4 +1,5 @@
 name: Build native Linux APK Runner preview
+# Includes the WSL2 runtime controller and in-app, per-operation sudo askpass helper.
 
 on:
   push:
