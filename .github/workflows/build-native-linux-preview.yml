@@ -32,10 +32,15 @@ jobs:
           path: release-repo
 
       - name: Check out selected source revision
+
+          # SOURCE_REPO_TOKEN is a fine-grained read-only PAT scoped to greatPHPer/AlgoLassiAPKRunner.
+          # The default GITHUB_TOKEN belongs to the release repository and cannot read the private source repository.
         uses: actions/checkout@v4
         with:
           repository: greatPHPer/AlgoLassiAPKRunner
           ref: ${{ inputs.source_ref || 'feature/native-linux-waydroid-backend' }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}
+          persist-credentials: false
           path: source
 
       - name: Set up .NET 10
