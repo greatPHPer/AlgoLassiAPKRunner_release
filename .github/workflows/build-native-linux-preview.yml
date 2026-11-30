@@ -86,14 +86,14 @@ jobs:
         working-directory: source
         run: |
           set -Eeuo pipefail
-          dotnet publish src/APKRunner.Runtime/APKRunner.Runtime.csproj \\
-            --configuration Release \\
-            --runtime linux-x64 \\
-            --self-contained false \\
-            -p:UseAppHost=true \\
-            -p:PublishSingleFile=false \\
-            -p:DebugType=None \\
-            -p:DebugSymbols=false \\
+          dotnet publish src/APKRunner.Runtime/APKRunner.Runtime.csproj \
+            --configuration Release \
+            --runtime linux-x64 \
+            --self-contained false \
+            -p:UseAppHost=true \
+            -p:PublishSingleFile=false \
+            -p:DebugType=None \
+            -p:DebugSymbols=false \
             --output publish/runtime/linux-x64
 
           test -x publish/runtime/linux-x64/APKRunner.Runtime
