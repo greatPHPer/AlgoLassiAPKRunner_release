@@ -64,43 +64,64 @@ jobs:
           done
           python3 -m py_compile scripts/wsl2/*.py tests/wsl2/*.py tests/linux/*.py
 
-      - name: Publish framework-dependent Linux x64 desktop app
+      - name: Publish framework-dependent Linux x64 desktop app with ELF AppHost
         working-directory: source
         run: |
+          set -Eeuo pipefail
           dotnet publish src/APKRunner.Desktop/APKRunner.Desktop.csproj \
             --configuration Release \
             --runtime linux-x64 \
             --self-contained false \
-            -p:UseAppHost=false \
+            -p:UseAppHost=true \
             -p:PublishSingleFile=false \
             -p:DebugType=None \
             -p:DebugSymbols=false \
             --output publish/linux-x64
 
-      - name: Assemble native Linux preview bundle
+          test -x publish/linux-x64/APKRunner.Desktop
+          file publish/linux-x64/APKRunner.Desktop
+          readelf -h publish/linux-x64/APKRunner.Desktop | grep -E 'Class:.*ELF64|Machine:.*X86-64'
+
+      - name: Assemble Linux preview bundle for native Linux and CloudRunner WSL2
         working-directory: source
         run: |
           set -Eeuo pipefail
           STAGE="$RUNNER_TEMP/AlgoLassiAPKRunner-Native-Linux"
-          mkdir -p "$STAGE/app" "$STAGE/scripts/linux" "$STAGE/docs/development"
+          mkdir -p "$STAGE/app" "$STAGE/scripts/linux" "$STAGE/scripts/wsl2" "$STAGE/docs/development"
 
           cp -a publish/linux-x64/. "$STAGE/app/"
           cp -a scripts/linux/. "$STAGE/scripts/linux/"
+          cp -a scripts/wsl2/. "$STAGE/scripts/wsl2/"
           cp docs/development/native-linux-waydroid-backend.md "$STAGE/docs/development/"
 
           cat > "$STAGE/README-NATIVE-LINUX.md" <<'README'
-          # AlgoLassi APK Runner — Native Linux Preview
+          # AlgoLassi APK Runner — Linux Preview
 
-          **Experimental native Linux x86-64 desktop bundle. It requires an existing, initialized Waydroid installation and a Wayland desktop session. It is not a Waydroid installer.**
+          **Experimental Linux x86-64 desktop bundle. It includes an ELF AppHost for CloudRunner's ZIP importer and both the native Waydroid and WSL2/LXC helper sets.**
 
           ## Included
 
           - Avalonia desktop APK picker and package inspector.
-          - Native Linux scripts that route container/session management through Waydroid.
-          - APK install and launch helpers that use the Waydroid CLI.
-          - Read-only host preflight and setup notes.
+          - Linux x64 ELF AppHost at `app/APKRunner.Desktop` (framework-dependent; .NET 10 runtime is required).
+          - Native Linux helpers under `scripts/linux` for an existing Waydroid installation.
+          - WSL2 helpers under `scripts/wsl2` for the existing APK Runner LXC/Android runtime.
+          - APK install and launch helpers, host preflight and setup notes.
 
-          ## Required host
+          ## Use with CloudRunner (WSL2)
+
+          CloudRunner runs this Linux app inside the selected WSL2 distribution. In CloudRunner's Linux ZIP package section:
+
+          1. Browse to this ZIP file.
+          2. Enter this exact ZIP-relative executable path (include the top-level folder):
+
+             `AlgoLassiAPKRunner-Native-Linux/app/APKRunner.Desktop`
+
+          3. Start the Linux application. CloudRunner extracts the complete package into WSL and launches the ELF AppHost.
+          4. APK Runner detects the WSL2 kernel and selects the included `scripts/wsl2` backend.
+
+          The selected WSL2 distribution needs the .NET 10 runtime, WSLg, and the already configured APK Runner LXC/Android runtime. This package does not provision Android images or modify the WSL kernel. Runtime control uses sudo; CloudRunner's non-interactive process launch does not itself provide an interactive sudo password prompt.
+
+          ## Use on native Linux
 
           - Native Linux x86-64 desktop (not WSL2).
           - Wayland desktop login with user D-Bus.
@@ -113,7 +134,7 @@ jobs:
 
           APK Runner does not initialize Waydroid, download Android images, load kernel modules, create Binder devices, change device permissions, disable AppArmor, or delete Android data.
 
-          ## Run
+          ## Run on native Linux
 
           1. Extract the archive.
           2. Log into a normal Wayland desktop session (do not run the UI as root).
