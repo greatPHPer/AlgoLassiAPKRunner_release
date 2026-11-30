@@ -1,0 +1,212 @@
+name: Build native Linux APK Runner preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Source branch, tag, or commit to package"
+        required: true
+        type: string
+        default: "feature/native-linux-waydroid-backend"
+      publish_release:
+        description: "Publish v0.2.0-native-linux-preview.1 after a successful build (leave unchecked for artifact-only validation)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Test and package native Linux x64 desktop app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release repository
+        uses: actions/checkout@v4
+        with:
+          path: release-repo
+
+      - name: Check out selected source revision
+        uses: actions/checkout@v4
+        with:
+          repository: greatPHPer/AlgoLassiAPKRunner
+          ref: ${{ inputs.source_ref }}
+          path: source
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Restore, build and test source
+        working-directory: source
+        run: |
+          set -Eeuo pipefail
+          dotnet restore AlgoLassiAPKRunner.sln
+          dotnet build AlgoLassiAPKRunner.sln --configuration Release --no-restore
+          dotnet test AlgoLassiAPKRunner.sln --configuration Release --no-build
+          python3 -m unittest discover -s tests/wsl2 -v
+          python3 -m unittest discover -s tests/linux -v
+          for script in scripts/wsl2/*.sh scripts/linux/*.sh; do
+            bash -n "$script"
+          done
+          python3 -m py_compile scripts/wsl2/*.py tests/wsl2/*.py tests/linux/*.py
+
+      - name: Publish framework-dependent Linux x64 desktop app
+        working-directory: source
+        run: |
+          dotnet publish src/APKRunner.Desktop/APKRunner.Desktop.csproj \
+            --configuration Release \
+            --runtime linux-x64 \
+            --self-contained false \
+            -p:UseAppHost=false \
+            -p:PublishSingleFile=false \
+            -p:DebugType=None \
+            -p:DebugSymbols=false \
+            --output publish/linux-x64
+
+      - name: Assemble native Linux preview bundle
+        working-directory: source
+        run: |
+          set -Eeuo pipefail
+          STAGE="$RUNNER_TEMP/AlgoLassiAPKRunner-Native-Linux"
+          mkdir -p "$STAGE/app" "$STAGE/scripts/linux" "$STAGE/docs/development"
+
+          cp -a publish/linux-x64/. "$STAGE/app/"
+          cp -a scripts/linux/. "$STAGE/scripts/linux/"
+          cp docs/development/native-linux-waydroid-backend.md "$STAGE/docs/development/"
+
+          cat > "$STAGE/README-NATIVE-LINUX.md" <<'README'
+          # AlgoLassi APK Runner — Native Linux Preview
+
+          **Experimental native Linux x86-64 desktop bundle. It requires an existing, initialized Waydroid installation and a Wayland desktop session. It is not a Waydroid installer.**
+
+          ## Included
+
+          - Avalonia desktop APK picker and package inspector.
+          - Native Linux scripts that route container/session management through Waydroid.
+          - APK install and launch helpers that use the Waydroid CLI.
+          - Read-only host preflight and setup notes.
+
+          ## Required host
+
+          - Native Linux x86-64 desktop (not WSL2).
+          - Wayland desktop login with user D-Bus.
+          - Waydroid installed and initialized using the official instructions for your distribution.
+          - Working Waydroid container, Android userspace, Binder support and graphics integration.
+          - .NET 10 runtime and native libraries required by Avalonia on your distribution.
+
+          Start with the official Waydroid desktop installation guide:
+          https://docs.waydro.id/usage/install-on-desktops
+
+          APK Runner does not initialize Waydroid, download Android images, load kernel modules, create Binder devices, change device permissions, disable AppArmor, or delete Android data.
+
+          ## Run
+
+          1. Extract the archive.
+          2. Log into a normal Wayland desktop session (do not run the UI as root).
+          3. Open a terminal in the extracted directory.
+          4. Run the read-only preflight:
+
+             bash scripts/linux/check-host.sh
+
+          5. Launch the application:
+
+             bash scripts/linux/run-apk-runner.sh
+
+          6. In the desktop panel, choose an ordinary .apk and select Install & Launch.
+
+          The launcher obtains sudo authorization for the Waydroid container service, then launches the Avalonia UI as the normal desktop user. Keep the terminal open while using the application.
+
+          ## Current limitations
+
+          - Ubuntu 24.04 x86-64 Wayland is the first planned validation target; this build is not yet certified on a real native Linux host.
+          - Other distributions, KDE/Sway/other compositors, and X11-only sessions are not certified.
+          - Only ordinary .apk files are supported. Split APK sets (.apks) and Android App Bundles (.aab) are not supported.
+          - ARM-only APKs, Google Play services, DRM-dependent apps, and universal app compatibility are not promised.
+          - Container isolation is not equivalent to a virtual machine. Install only APKs you trust.
+
+          ## Validation status
+
+          CI build, unit tests, command-routing tests and shell syntax checks run before packaging. These checks do not boot Waydroid or prove GPU/display integration. Treat this as a developer preview until it has been tested on a separate native Linux host.
+          README
+
+          cd "$RUNNER_TEMP"
+          zip -qr "APKRunner-Native-Linux-Preview-x64.zip" "AlgoLassiAPKRunner-Native-Linux"
+          sha256sum "APKRunner-Native-Linux-Preview-x64.zip" > "SHA256SUMS.txt"
+
+      - name: Upload candidate package as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: APKRunner-Native-Linux-Preview-x64
+          path: |
+            ${{ runner.temp }}/APKRunner-Native-Linux-Preview-x64.zip
+            ${{ runner.temp }}/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish native Linux preview release
+        if: inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          TAG="v0.2.0-native-linux-preview.1"
+
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Refusing to replace or overwrite it."
+            exit 1
+          fi
+
+          SOURCE_SHA="$(git -C source rev-parse HEAD)"
+          cat > release-notes.md <<NOTES
+          # AlgoLassi APK Runner v0.2.0 Native Linux Preview 1
+
+          **Experimental native Linux x86-64 preview — requires an existing initialized Waydroid installation and a Wayland desktop.**
+
+          ## Build provenance
+
+          - Source repository: https://github.com/greatPHPer/AlgoLassiAPKRunner
+          - Requested source ref: $SOURCE_REF
+          - Exact source commit: $SOURCE_SHA
+          - Build: GitHub Actions workflow $GITHUB_WORKFLOW, run #$GITHUB_RUN_NUMBER
+          - Automated .NET build/tests, WSL2 and native Linux helper tests, Bash syntax checks, and Linux x64 publish completed before packaging.
+
+          ## Included files
+
+          - APKRunner-Native-Linux-Preview-x64.zip — desktop assembly and native Linux Waydroid helper scripts.
+          - SHA256SUMS.txt — SHA-256 checksum for the ZIP.
+
+          ## Required host
+
+          - Native Linux x86-64 desktop running a Wayland session and user D-Bus.
+          - Waydroid installed and initialized for the distribution.
+          - Working Android container, Binder support and graphics integration.
+          - .NET 10 runtime and Avalonia native dependencies.
+
+          Follow README-NATIVE-LINUX.md inside the archive and the native backend guide. Waydroid and Android images are not bundled.
+
+          ## Important limitations
+
+          This is a developer preview. Ubuntu 24.04 x86-64 Wayland is the first planned validation target, but a separate real-machine end-to-end validation is still outstanding. Other distributions and compositors are not certified. Split APKs/AAB, ARM-only APKs, Play Services, DRM-dependent apps and universal Android app compatibility are not promised. APK Runner is not a VM or a hardened security sandbox.
+
+          This preview does not initialize Waydroid, replace kernels, load modules, change device permissions, disable AppArmor or delete Android data.
+          NOTES
+
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/APKRunner-Native-Linux-Preview-x64.zip" \
+            "$RUNNER_TEMP/SHA256SUMS.txt" \
+            --repo "$GH_REPO" \
+            --target main \
+            --prerelease \
+            --title "APK Runner v0.2.0 — Native Linux Preview 1" \
+            --notes-file release-notes.md
