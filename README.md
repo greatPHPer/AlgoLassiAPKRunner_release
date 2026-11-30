@@ -2,61 +2,64 @@
 
 **Official AlgoLassi product page:** https://algolassi.online/products/apk-runner/
 
-The product page reads this repository's public GitHub Releases API and displays published release notes, assets, file sizes and per-asset download counts. Publishing a release here updates the product page automatically; no product-page code edit is needed for each version.
+This repository is the public distribution home for AlgoLassi APK Runner. The product page reads the GitHub Releases API and automatically displays release notes, assets, file sizes and per-asset download counts.
 
-A one-time, non-downloadable development milestone can be published from **Actions → Publish development milestone → Run workflow**. Check the required confirmation that no installable binaries are attached. This records progress only; it is not Preview 1 or a portable release. The workflow creates tag `dev-milestone-2026.11.27` as a pre-release and intentionally attaches no assets.
+## Published downloads
 
-The advanced-host package workflow is available under **Actions → Build and publish APK Runner WSL2 preview**. It checks out the selected source ref, runs .NET/Python/shell validation, publishes a self-contained Linux x64 desktop app, packages the Windows launcher and WSL2 helpers, calculates SHA-256, and creates `v0.1.0-preview.1` as a pre-release only after the required manual confirmation is selected. The package requires an already provisioned WSL2/LXC/Android host; it is not a one-click installer and intentionally excludes Android images and kernel modules.
+- **Windows + WSL2 advanced-host preview:** [v0.1.0-preview.1](https://github.com/greatPHPer/AlgoLassiAPKRunner_release/releases/tag/v0.1.0-preview.1). This includes a Linux x64 Avalonia control panel and WSL2 helper scripts. It requires an already provisioned Windows 11 + WSL2 + WSLg + Ubuntu + LXC + Android environment; it is not a one-click installer.
+- **Native Linux:** in development on [the native Waydroid backend PR](https://github.com/greatPHPer/AlgoLassiAPKRunner/pull/3). No native Linux release is published yet. The planned first test target is x86-64 Ubuntu with a Wayland session and an existing initialized Waydroid installation.
 
-This repository is the public distribution home for **AlgoLassi APK Runner**. Published downloads, checksums, release notes and installation guidance will be attached to GitHub Releases here.
+Android system/vendor images, custom kernels and modules are deliberately not included in these packages. Do not assume this project is a VM or a hardened security sandbox.
 
-> **No installable release has been published yet.** The current project is an interactive Android 13 x86-64 proof of concept validated on one Windows 11 + WSL2 + WSLg development machine. It is not yet a portable installer and has not passed a clean-machine installation test.
+## Build workflows
 
-## Project links
+### Existing WSL2 preview
 
-- **Development source:** https://github.com/greatPHPer/AlgoLassiAPKRunner
-- **Active development branch:** https://github.com/greatPHPer/AlgoLassiAPKRunner/tree/feature/wsl2-reproducible-bootstrap
-- **Development runtime bootstrap notes:** https://github.com/greatPHPer/AlgoLassiAPKRunner/blob/feature/wsl2-reproducible-bootstrap/docs/development/wsl2-runtime-bootstrap.md
-- **Development baseline:** https://github.com/greatPHPer/AlgoLassiAPKRunner/blob/feature/wsl2-reproducible-bootstrap/docs/development/wsl2-reproducibility-baseline.md
-- **Release readiness gates:** [docs/RELEASE-READINESS.md](docs/RELEASE-READINESS.md)
+Use **Actions → Build and publish APK Runner WSL2 preview**. It checks out the selected source ref, runs .NET/Python/shell validation, publishes the Linux x64 desktop assembly, packages the Windows launcher and WSL2 helpers, calculates SHA-256, and creates a pre-release only after manual confirmation.
 
-## Current engineering status
+### Native Linux preview (not yet published)
 
-Validated on the development machine:
+The separate **Actions → Build native Linux APK Runner preview** workflow packages a native Linux x64 desktop app and Waydroid helper scripts. It defaults to artifact-only validation. Do not check the publish-release option until the native workflow passes and the package has been tested on a separate native Linux machine.
 
-- Custom WSL2 kernel boots with Android Binder/BinderFS and AppArmor support.
-- LXC 6.0.6 starts the Android 13 x86-64 userspace.
-- Android reaches `sys.boot_completed=1`.
-- F-Droid launches in the WSLg desktop session.
-- The runtime can be cold-started using the repository's experimental bootstrap scripts.
-- The kernel candidate's embedded configuration matches the active configuration; the existing modules VHDX passed ABI checks.
-- Resize, Alt+Tab, minimize, maximize and restore have been exercised for Android application windows.
+The development source repository is private, so this cross-repository workflow needs an access token:
 
-The WSLg window lifecycle is functional for these basic operations, but one redraw/stacking artifact remains under investigation: after restoring from a maximized state, a stale maximized image can appear behind the application window until focus changes (for example, by using Alt+Tab). This is a compositor/display issue observed in the development environment, not evidence that Android failed to boot.
+1. Create a GitHub fine-grained personal access token limited to **only** `greatPHPer/AlgoLassiAPKRunner`.
+2. Grant **Contents: Read-only** permission. Do not grant write or administration permissions.
+3. In this release repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+4. Name the secret `SOURCE_REPO_TOKEN` and paste the token value. Never put the token in workflow files, issues, or chat.
+5. Open [Build native Linux APK Runner preview](https://github.com/greatPHPer/AlgoLassiAPKRunner_release/actions/workflows/build-native-linux-preview.yml), choose `feature/native-linux-waydroid-backend`, leave the publish option unchecked for the first run, and start the workflow.
 
-Still required before a public release:
+If you do not want to configure a token, keep the source repository private and do not run this cross-repository workflow. Repository visibility is not changed by this process.
 
-- Reproducible kernel **and modules** packaging. The currently tested modules VHDX was reused from the development installation; it is not yet a clean, independently generated release artifact.
-- Automated WSL/runtime provisioning with machine-independent paths and safe rollback.
-- Android system/vendor image provenance and license review. Redistribution is not approved, so these images must not be bundled or mirrored by this project at this stage.
-- A repeatable install/uninstall/upgrade process.
-- Clean-machine validation on a second Windows host.
-- End-to-end APK installation/launch validation and a documented support matrix.
-- Release checksums, provenance, notices and security review.
+## Native Linux compatibility status
+
+The native Linux implementation is experimental and integrates with an existing Waydroid installation rather than provisioning a new Android image. The intended initial target is x86-64 Linux on Wayland. A real native Linux machine validation is still required for:
+
+- Container and Waydroid session start/stop.
+- Multi-window persistence after restarting the session.
+- APK installation, app launching, keyboard/mouse input and window lifecycle.
+- Data retention across stop/restart and reboot.
+- A separate clean Ubuntu host. Other distributions and compositors remain unverified.
+
+See [native backend development notes](https://github.com/greatPHPer/AlgoLassiAPKRunner/blob/feature/native-linux-waydroid-backend/docs/development/native-linux-waydroid-backend.md).
 
 ## Release policy
 
-1. A GitHub Release is created only after the corresponding source revision and release checks have been validated.
-2. Each downloadable asset must have a documented target platform, architecture, version and installation procedure.
-3. SHA-256 checksums must be published for every release asset.
-4. Android images, kernel modules and other third-party components must have verified provenance and redistribution permissions before they are included in an installer or release asset.
-5. No development-machine configuration, Android user data, private configuration, build cache or machine-specific absolute paths may be included.
-6. Experimental builds must be clearly labelled **Preview** and must not be described as generally portable.
+1. Publish only after the corresponding source revision and release checks have been validated.
+2. Document the target OS, architecture, prerequisites, installation steps and limitations for every asset.
+3. Publish SHA-256 checksums and source/build provenance.
+4. Verify third-party component provenance and redistribution permissions before bundling them.
+5. Never include Android user data, secrets, machine-specific configuration or private image files.
+6. Label experimental builds as **Preview** and do not describe them as generally portable.
 
-## Downloading
+## Project links
 
-There are currently no release downloads. Watch the [Releases page](https://github.com/greatPHPer/AlgoLassiAPKRunner_release/releases) for future preview and stable builds.
+- [Development source repository](https://github.com/greatPHPer/AlgoLassiAPKRunner)
+- [Current WSL2 development branch](https://github.com/greatPHPer/AlgoLassiAPKRunner/tree/feature/ubuntu-apk-picker-ui)
+- [Native Linux Waydroid backend PR](https://github.com/greatPHPer/AlgoLassiAPKRunner/pull/3)
+- [GitHub Releases](https://github.com/greatPHPer/AlgoLassiAPKRunner_release/releases)
+- [AlgoLassi product page](https://algolassi.online/products/apk-runner/)
 
 ## Reporting problems
 
-Please include the release tag, Windows/Linux version, CPU architecture, installation log and relevant runtime diagnostics. Do not attach Android user-data directories, credentials or private configuration files.
+Include the release tag, OS/distribution and version, CPU architecture, Wayland compositor or WSL version, and relevant redacted logs. Do not attach credentials, tokens, Android user-data directories, private configuration or Android image files.
