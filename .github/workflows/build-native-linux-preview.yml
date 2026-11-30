@@ -1,10 +1,6 @@
 name: Build native Linux APK Runner preview
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/build-native-linux-preview.yml"
   workflow_dispatch:
     inputs:
       source_ref:
@@ -31,15 +27,21 @@ jobs:
         with:
           path: release-repo
 
-      - name: Check out selected source revision
+      - name: Verify private source checkout credential
+        env:
+          SOURCE_REPO_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+        run: |
+          if [[ -z "$SOURCE_REPO_TOKEN" ]]; then
+            echo "::error::Create release-repository secret SOURCE_REPO_TOKEN. Use a fine-grained token with Contents: Read access to greatPHPer/AlgoLassiAPKRunner, then rerun this workflow."
+            exit 1
+          fi
 
-          # SOURCE_REPO_TOKEN is a fine-grained read-only PAT scoped to greatPHPer/AlgoLassiAPKRunner.
-          # The default GITHUB_TOKEN belongs to the release repository and cannot read the private source repository.
+      - name: Check out selected source revision
         uses: actions/checkout@v4
         with:
           repository: greatPHPer/AlgoLassiAPKRunner
           ref: ${{ inputs.source_ref || 'feature/native-linux-waydroid-backend' }}
-          token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
           persist-credentials: false
           path: source
 
