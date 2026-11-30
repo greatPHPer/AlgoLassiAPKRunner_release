@@ -1,6 +1,10 @@
 name: Build native Linux APK Runner preview
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-native-linux-preview.yml"
   workflow_dispatch:
     inputs:
       source_ref:
@@ -31,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: greatPHPer/AlgoLassiAPKRunner
-          ref: ${{ inputs.source_ref }}
+          ref: ${{ inputs.source_ref || 'feature/native-linux-waydroid-backend' }}
           path: source
 
       - name: Set up .NET 10
