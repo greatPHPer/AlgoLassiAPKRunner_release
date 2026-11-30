@@ -2,6 +2,7 @@ name: Build native Linux APK Runner preview
 # Includes the WSL2 runtime controller and in-app, per-operation sudo askpass helper.
 # Linux package imports chmod the desktop entrypoint; secondary tools are invoked via dotnet/python.
 # The askpass wrapper embeds only the private socket path; the password remains in-memory.
+# APK Runner's WSL2 Start Android action quietly bootstraps and enters app-only mode.
 
 on:
   push:
