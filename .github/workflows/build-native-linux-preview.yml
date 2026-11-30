@@ -82,14 +82,33 @@ jobs:
           file publish/linux-x64/APKRunner.Desktop
           readelf -h publish/linux-x64/APKRunner.Desktop | grep -E 'Class:.*ELF64|Machine:.*X86-64'
 
+      - name: Publish framework-dependent Linux x64 runtime controller
+        working-directory: source
+        run: |
+          set -Eeuo pipefail
+          dotnet publish src/APKRunner.Runtime/APKRunner.Runtime.csproj \\
+            --configuration Release \\
+            --runtime linux-x64 \\
+            --self-contained false \\
+            -p:UseAppHost=true \\
+            -p:PublishSingleFile=false \\
+            -p:DebugType=None \\
+            -p:DebugSymbols=false \\
+            --output publish/runtime/linux-x64
+
+          test -x publish/runtime/linux-x64/APKRunner.Runtime
+          file publish/runtime/linux-x64/APKRunner.Runtime
+          readelf -h publish/runtime/linux-x64/APKRunner.Runtime | grep -E 'Class:.*ELF64|Machine:.*X86-64'
+
       - name: Assemble Linux preview bundle for native Linux and CloudRunner WSL2
         working-directory: source
         run: |
           set -Eeuo pipefail
           STAGE="$RUNNER_TEMP/AlgoLassiAPKRunner-Native-Linux"
-          mkdir -p "$STAGE/app" "$STAGE/scripts/linux" "$STAGE/scripts/wsl2" "$STAGE/docs/development"
+          mkdir -p "$STAGE/app" "$STAGE/app/runtime" "$STAGE/scripts/linux" "$STAGE/scripts/wsl2" "$STAGE/docs/development"
 
           cp -a publish/linux-x64/. "$STAGE/app/"
+          cp -a publish/runtime/linux-x64/. "$STAGE/app/runtime/"
           cp -a scripts/linux/. "$STAGE/scripts/linux/"
           cp -a scripts/wsl2/. "$STAGE/scripts/wsl2/"
           cp docs/development/native-linux-waydroid-backend.md "$STAGE/docs/development/"
@@ -102,7 +121,8 @@ jobs:
           ## Included
 
           - Avalonia desktop APK picker and package inspector.
-          - Linux x64 ELF AppHost at `app/APKRunner.Desktop` (framework-dependent; .NET 10 runtime is required).
+          - Linux x64 ELF desktop AppHost at `app/APKRunner.Desktop` (framework-dependent; .NET 10 runtime is required).
+          - Linux x64 ELF runtime controller at `app/runtime/APKRunner.Runtime`, used by the packaged WSL2 backend without requiring the .NET SDK or source project.
           - Native Linux helpers under `scripts/linux` for an existing Waydroid installation.
           - WSL2 helpers under `scripts/wsl2` for the existing APK Runner LXC/Android runtime.
           - APK install and launch helpers, host preflight and setup notes.
@@ -119,7 +139,7 @@ jobs:
           3. Start the Linux application. CloudRunner extracts the complete package into WSL and launches the ELF AppHost.
           4. APK Runner detects the WSL2 kernel and selects the included `scripts/wsl2` backend.
 
-          The selected WSL2 distribution needs the .NET 10 runtime, WSLg, and the already configured APK Runner LXC/Android runtime. This package does not provision Android images or modify the WSL kernel. Runtime control uses sudo; CloudRunner's non-interactive process launch does not itself provide an interactive sudo password prompt.
+          The selected WSL2 distribution needs the .NET 10 runtime, WSLg, and the already configured APK Runner LXC/Android runtime. The bundled runtime controller removes the need to include `src/APKRunner.Runtime` or install the .NET SDK. This package does not provision Android images or modify the WSL kernel. Runtime control uses sudo; CloudRunner's non-interactive process launch does not itself provide an interactive sudo password prompt.
 
           ## Use on native Linux
 
